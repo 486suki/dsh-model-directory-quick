@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Model directory · live picker",
+    "description": "Adds a Model directory entry to the model menu with collapsible provider groups, stable source colour markers and colour-coded multiplier chips. It reads the shared DSH catalog directly, so newly connected providers and refreshed models appear automatically. Includes search, local favorites and reasoning-effort controls. Favorites stay on this device; cross-device sync is not implemented."
+  }
+}
