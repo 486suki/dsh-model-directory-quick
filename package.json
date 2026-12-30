@@ -1,0 +1,60 @@
+{
+  "name": "dsh-model-directory-quick",
+  "version": "0.1.0",
+  "description": "Adds a live, source-grouped model directory to the DSH model menu. Newly connected providers appear automatically.",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md",
+    "LICENSE",
+    "locale/*.json",
+    "assets/icon-180.png",
+    "assets/icon-512.png"
+  ],
+  "engines": {
+    "dsh": "^0.4.0-rc.1"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-model-selection"
+      ]
+    }
+  },
+  "icon": "assets/icon-180.png",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/486suki/dsh-model-directory-quick.git",
+    "directory": "."
+  },
+  "homepage": "https://github.com/486suki/dsh-model-directory-quick#readme",
+  "bugs": {
+    "url": "https://github.com/486suki/dsh-model-directory-quick/issues"
+  },
+  "author": "486suki",
+  "license": "MIT",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "model-picker",
+    "model-directory",
+    "ui"
+  ]
+}
