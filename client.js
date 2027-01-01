@@ -719,3 +719,244 @@ window.__ModuleLoader__.load({
                   h('span', { className: 'mdq-count' }, q ? `${models.length}` : String(total)),
                   hint ? h('span', { className: 'mdq-group-hint' }, hint) : null,
                   ),
+                  !collapsed ? h('div', { className: 'mdq-rows' }, models.map(model => renderRow(group, model, false))) : null,
+                ),
+              ];
+            })
+            : favoriteResults.map(({ provider, model }) => h(React.Fragment, { key: 'f:' + keyOf(provider.id, model.id) }, renderRow(provider, model, true)));
+
+          const hasAnyVisible = view === 'all' ? filteredGroups.length > 0 : favoriteResults.length > 0;
+          const loading = (dir.status === 'idle' || dir.status === 'loading') && groups.length === 0;
+          const loadErrorText = dir.error && groups.length === 0 ? dir.error : '';
+          const refreshFailed = groups.length > 0 && (dir.status === 'error' || !!dir.error);
+          const refreshError = refreshFailed ? String(dir.error || '') : '';
+          const hasFailures = Array.isArray(dir.failures) && dir.failures.length > 0;
+          const refreshing = dir.status === 'loading';
+
+          const onQueryChange = (event) => {
+            const value = event.target.value;
+            setQuery(value);
+            if (value.trim() && (view !== 'all' || activeSource !== 'all')) {
+              setView('all');
+              setActiveSource('all');
+            }
+          };
+
+          const onModalKeyDown = (event) => {
+            if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose(); return; }
+            if (event.key === 'Tab') {
+              const root = modalRef.current;
+              if (!root) return;
+              const focusable = Array.from(root.querySelectorAll('button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+                .filter(el => el.getClientRects().length > 0);
+              if (focusable.length === 0) return;
+              const first = focusable[0];
+              const last = focusable[focusable.length - 1];
+              if (event.shiftKey && (document.activeElement === first || !root.contains(document.activeElement))) {
+                event.preventDefault(); last.focus();
+              } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault(); first.focus();
+              }
+              return;
+            }
+            const target = event.target;
+            const isText = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+            if (event.key === '/' && !isText && !event.ctrlKey && !event.metaKey && !event.altKey) {
+              event.preventDefault();
+              try { searchRef.current?.focus(); } catch { /* noop */ }
+            }
+          };
+          const onScrimMouseDown = (event) => {
+            if (event.target === event.currentTarget) onClose();
+          };
+
+          const activeGroup = activeSource !== 'all' ? groups.find(g => g.id === activeSource) : null;
+          const heading = view === 'favorites' ? L.favorites : activeGroup ? activeGroup.name : L.title;
+          const subline = view === 'favorites' ? `${favoriteResults.length} / ${favorites.length}` : activeGroup ? `${activeGroup.models.length} / ${totalModels}` : L.brandSub;
+
+          return h('div', { className: 'mdq-overlay', onMouseDown: onScrimMouseDown },
+            h('div', {
+              ref: modalRef, className: 'mdq-modal', role: 'dialog', 'aria-modal': 'true',
+              'aria-label': L.title, 'aria-busy': refreshing || busy ? 'true' : 'false',
+              tabIndex: -1, onKeyDown: onModalKeyDown,
+            },
+            h('div', { className: 'mdq-shell' },
+              h('aside', { className: 'mdq-nav' },
+                h('div', { className: 'mdq-brand' },
+                  h('span', { className: 'mdq-brand-mark' }, h(Icon, { name: 'layers', size: 18 })),
+                  h('div', null,
+                    h('div', { className: 'mdq-brand-title' }, L.title),
+                    h('div', { className: 'mdq-brand-sub' }, h('span', { className: 'mdq-live-dot' }), L.badgeLive),
+                  ),
+                ),
+                h('div', { className: 'mdq-nav-scroll' },
+                  h('div', { className: 'mdq-nav-section' }, L.quickViews),
+                  h('button', {
+                    type: 'button', className: 'mdq-nav-item' + (view === 'all' && activeSource === 'all' ? ' active' : ''),
+                    'aria-current': view === 'all' && activeSource === 'all' ? 'true' : undefined,
+                    onClick: () => switchView('all', 'all'),
+                  }, h(Icon, { name: 'layers', size: 15 }), h('span', { className: 'mdq-nav-label' }, L.allModels)),
+                  h('button', {
+                    type: 'button', className: 'mdq-nav-item mdq-nav-fav' + (view === 'favorites' ? ' active' : ''),
+                    'aria-current': view === 'favorites' ? 'true' : undefined,
+                    onClick: () => switchView('favorites', 'all'),
+                  }, h(Icon, { name: 'star', size: 15 }), h('span', { className: 'mdq-nav-label' }, L.favorites), h('span', { className: 'mdq-nav-count' }, String(favorites.length))),
+                  h('div', { className: 'mdq-nav-rule' }),
+                  providerCount > 0 ? h('div', { className: 'mdq-nav-section' }, L.sources) : null,
+                  groups.map(group => h('button', {
+                    key: group.id, type: 'button',
+                    className: 'mdq-nav-item mdq-nav-provider' + (view === 'all' && activeSource === group.id ? ' active' : ''),
+                    style: { '--mdq-provider': providerColor(group) },
+                    'aria-current': view === 'all' && activeSource === group.id ? 'true' : undefined,
+                    title: group.name,
+                    onClick: () => switchView('all', group.id),
+                  }, h('span', { className: 'mdq-nav-dot', 'aria-hidden': 'true' }),
+                    h('span', { className: 'mdq-nav-label' }, group.name),
+                    h('span', { className: 'mdq-nav-count' }, String(group.models.length)))),
+                ),
+              ),
+              h('section', { className: 'mdq-main' },
+                h('div', { className: 'mdq-head' },
+                  h('div', null, h('h2', null, heading), h('div', { className: 'mdq-sub' }, subline)),
+                  h('div', { className: 'mdq-head-actions' },
+                    h('button', {
+                      type: 'button', className: 'mdq-icon-btn', title: L.refresh, 'aria-label': L.refresh,
+                      disabled: dir.status === 'loading', onClick: () => { setActionError(null); snap.retry(); },
+                    }, h(Icon, { name: 'refresh', size: 15, className: dir.status === 'loading' ? 'mdq-spin' : '' })),
+                    h('button', {
+                      type: 'button', className: 'mdq-icon-btn', title: L.close, 'aria-label': L.closeDialog, onClick: onClose,
+                    }, h(Icon, { name: 'x', size: 16 })),
+                  ),
+                ),
+                h('div', { className: 'mdq-tools' },
+                  h('div', { className: 'mdq-search' },
+                    h(Icon, { name: 'search', size: 15 }),
+                    h('input', {
+                      ref: searchRef, type: 'search', value: query, placeholder: L.searchPlaceholder,
+                      'aria-label': L.searchFocus, autoComplete: 'off', spellCheck: false, disabled: busy,
+                      onChange: onQueryChange,
+                    }),
+                    query ? h('button', {
+                      type: 'button', className: 'mdq-clear', 'aria-label': L.clearSearch, title: L.clearSearch,
+                      onClick: () => { setQuery(''); try { searchRef.current?.focus(); } catch { /* noop */ } },
+                    }, h(Icon, { name: 'x', size: 11 })) : h('span', { className: 'mdq-search-hint', 'aria-hidden': 'true' }, h('span', { className: 'mdq-kbd' }, '/')),
+                  ),
+                  view === 'all' ? h('button', {
+                    type: 'button', className: 'mdq-fold-all', disabled: collapseLocked || busy,
+                    title: collapseLocked ? '' : L.groupToggle, onClick: toggleAll,
+                  }, h(Icon, { name: allCollapsed ? 'chevronDown' : 'chevronUp', size: 12 }), allCollapsed ? L.expandAll : L.collapseAll) : null,
+                ),
+                h('div', { className: 'mdq-statusline', role: 'status', 'aria-live': 'polite' },
+                  h('span', null, q || view === 'favorites'
+                    ? (view === 'favorites' ? `${favoriteResults.length} / ${favorites.length}` : `${visibleModelCount} / ${totalModels}`)
+                    : L.summary(totalModels, providerCount)),
+                  h('span', { className: 'mdq-order' }, h(Icon, { name: refreshing ? 'refresh' : 'info', size: 11, className: refreshing ? 'mdq-spin' : '' }), refreshing ? L.refreshing : L.sortOrder),
+                ),
+                actionError ? h('div', { className: 'mdq-alert', role: 'alert' },
+                  h(Icon, { name: 'alert', size: 14 }),
+                  h('span', { className: 'mdq-alert-text' }, actionError),
+                  h('button', { type: 'button', onClick: () => setActionError(null) }, L.close),
+                ) : null,
+                refreshFailed ? h('div', { className: 'mdq-alert', role: 'alert' },
+                  h(Icon, { name: 'alert', size: 14 }),
+                  h('span', { className: 'mdq-alert-text' }, L.refreshFailed + (refreshError ? ': ' + refreshError : '')),
+                  h('button', { type: 'button', onClick: () => { setActionError(null); snap.retry(); } }, L.retry),
+                ) : null,
+                hasFailures ? h('div', { className: 'mdq-alert warn', role: 'status', 'aria-live': 'polite' },
+                  h(Icon, { name: 'alert', size: 14 }),
+                  h('span', { className: 'mdq-alert-text' }, `${L.failures(dir.failures.length)} · ${dir.failures.map(f => `${f.name}: ${f.message}`).join(' · ')}`),
+                  h('button', { type: 'button', onClick: () => { setActionError(null); snap.retry(); } }, L.retry),
+                ) : null,
+                h('div', { className: 'mdq-current', style: currentAccent ? { '--mdq-provider': currentAccent } : undefined },
+                  currentPair ? [
+                    h('div', { key: 'top', className: 'mdq-current-top' },
+                      h('div', { className: 'mdq-current-id' },
+                        h('div', { className: 'mdq-current-text' },
+                          h('div', { className: 'mdq-name-row' },
+                            nameParts(currentPair.model.name),
+                            badgesFor(currentPair.model, snap.resolveText).map((b, i) => h('span', { key: i, className: 'mdq-badge ' + b.cls }, b.text)),
+                            h('span', { className: 'mdq-pill' }, L.current),
+                          ),
+                          h('div', { className: 'mdq-provider-name' },
+                            h('span', { className: 'mdq-source-dot tiny', 'aria-hidden': 'true' }),
+                            h('span', null, currentPair.provider.name),
+                          ),
+                        ),
+                      ),
+                      h('button', {
+                        type: 'button', className: 'mdq-star' + (favoriteSet.has(currentKey) ? ' on' : ''),
+                        'aria-label': favoriteSet.has(currentKey) ? L.unstar : L.star,
+                        'aria-pressed': favoriteSet.has(currentKey) ? 'true' : 'false',
+                        title: favoriteSet.has(currentKey) ? L.unstar : L.star, disabled: busy,
+                        onClick: () => toggleFavorite(currentKey),
+                      }, h(Icon, { name: 'star', size: 16, filled: favoriteSet.has(currentKey) })),
+                    ),
+                    currentPair.model.description ? h('p', { key: 'desc', className: 'mdq-desc', title: currentPair.model.description }, currentPair.model.description) : null,
+                    reasoning && effortChoices.length > 0 ? h('div', { key: 'effort', className: 'mdq-effort-row' },
+                      h('span', { className: 'mdq-effort-label' }, h(Icon, { name: 'layers', size: 12 }), L.effort),
+                      h('div', { className: 'mdq-seg', role: 'group', 'aria-label': L.effort },
+                        effortChoices.map(choice => {
+                          const active = effectiveEffort === choice.id;
+                          return h('button', {
+                            key: choice.id === undefined ? '__default__' : choice.id,
+                            type: 'button', className: active ? 'on' : '', 'aria-pressed': active ? 'true' : 'false',
+                            disabled: busy, onClick: () => chooseEffort(choice.id),
+                          }, choice.label, active ? h(Icon, { name: 'check', size: 11 }) : null);
+                        }),
+                      ),
+                    ) : null,
+                    h('div', { key: 'note', className: 'mdq-apply-note' }, L.nextMessage),
+                  ] : h('div', { className: 'mdq-current-unavailable' },
+                    h('strong', null, dir.current ? L.currentUnavailable : L.chooseModel),
+                  ),
+                ),
+                h('div', { ref: listRef, className: 'mdq-scroll' },
+                  loading ? h('div', { className: 'mdq-empty', role: 'status', 'aria-live': 'polite' }, h('span', { className: 'mdq-spinner' }), h('span', null, L.loading))
+                    : loadErrorText ? h('div', { className: 'mdq-empty', role: 'alert' },
+                      h(Icon, { name: 'alert', size: 22 }), h('strong', null, L.loadErrorTitle), h('span', null, loadErrorText),
+                      h('button', { type: 'button', className: 'mdq-fold-all', onClick: () => { setActionError(null); snap.retry(); } }, h(Icon, { name: 'refresh', size: 12 }), L.retry),
+                    )
+                    : hasAnyVisible ? h(React.Fragment, null,
+                      rowList,
+                      view === 'favorites' && missingFavorites > 0 ? h('div', { className: 'mdq-stale' }, L.staleFavorites(missingFavorites)) : null,
+                    )
+                    : h('div', { className: 'mdq-empty', role: 'status', 'aria-live': 'polite' },
+                      h(Icon, { name: view === 'favorites' ? 'star' : 'search', size: 24 }),
+                      h('span', null, view === 'favorites'
+                        ? (favorites.length === 0 ? L.emptyFavorites : L.staleFavorites(missingFavorites))
+                        : (q ? L.noMatch : L.empty)),
+                    ),
+                ),
+                h('div', { className: 'mdq-footer' },
+                  h('span', { className: 'mdq-legend', 'aria-label': L.effort },
+                    [['--mdq-neon-green', L.legendFree], ['--mdq-neon-cyan', L.legendLow], ['--mdq-neon-amber', L.legendMid], ['--mdq-neon-red', L.legendHigh]].map(([color, label]) =>
+                      h('span', { key: color, className: 'mdq-legend-item' }, h('i', { style: { background: `var(${color})` } }), label))),
+                  h('span', { className: 'mdq-right' }, h('span', { className: 'mdq-kbd' }, 'Esc'), h('span', null, L.close), h('span', null, '·'), h('span', { className: 'mdq-kbd' }, '/'), h('span', null, L.searchFocus)),
+                ),
+              ),
+            ),
+            ),
+          );
+        }
+
+        function Overlay() {
+          const snap = useSyncExternalStore(subscribe, getSnapshot);
+          const locale = useSyncExternalStore(snap.localeSub, snap.localeGet);
+          const L = texts(locale && locale.active);
+          if (!snap.open) return null;
+          return h(DirectoryModal, { snap, L, onClose: closeDirectory });
+        }
+
+        ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+          name: 'shell.overlay', id: 'mdq-directory-overlay', order: 1000,
+          label: () => texts(ctx.locale.getLocale().active).title,
+        }, Overlay));
+
+        ctx.slots.inject('conversation.input.model.options', () => ctx.slots.register({
+          name: 'conversation.input.model.options', id: 'mdq-open-directory', order: 1,
+          label: () => texts(ctx.locale.getLocale().active).menuLabel,
+        }, MenuOption));
+      },
+    };
+  },
+});
